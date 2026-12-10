@@ -110,6 +110,12 @@
                     <span id="header-level-label">Lvl 1 Student</span>
                 </button>
 
+                <!-- AI Engine / API Key Button -->
+                <button onclick="openAiSettingsModal()" id="header-ai-status-btn" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-200 text-xs font-bold transition" title="Configure Standalone / Cloud AI">
+                    <span>🤖</span>
+                    <span id="header-ai-mode-label" class="hidden sm:inline">Smart AI</span>
+                </button>
+
                 <!-- Appearance Button -->
                 <button onclick="openAppearanceModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold transition" title="Theme & Appearance">
                     🎨
@@ -220,10 +226,13 @@
                 <span class="text-base">🤖</span>
                 <div>
                     <h3 class="text-xs font-black text-white leading-none">AI Study Tutor</h3>
-                    <span class="text-[10px] text-indigo-300">Drag header to move • Deck-Aware</span>
+                    <span id="tutor-engine-subtitle" class="text-[10px] text-indigo-300">Works Offline & Online • Deck-Aware</span>
                 </div>
             </div>
             <div class="flex items-center gap-1.5">
+                <button onclick="openAiSettingsModal()" class="px-2 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-[11px] font-bold transition" title="Configure Optional Gemini API Key">
+                    🔑 Key
+                </button>
                 <button onclick="clearAiConversation()" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-[11px] font-bold transition" title="Delete Conversation">
                     🗑️ Clear
                 </button>
@@ -306,7 +315,7 @@
                 <button onclick="calculateResult()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-xs font-black shadow-md transition">
                     = Calculate
                 </button>
-                <button onclick="aiExplainCurrentCalc()" id="calc-ai-explain-btn" class="px-3 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 text-xs font-extrabold transition" title="Ask Gemini AI to explain this equation step-by-step">
+                <button onclick="aiExplainCurrentCalc()" id="calc-ai-explain-btn" class="px-3 py-2.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-200 text-xs font-extrabold transition" title="Ask AI to explain this equation step-by-step">
                     ✨ Explain
                 </button>
             </div>
@@ -318,7 +327,7 @@
                 </button>
             </form>
 
-            <div id="calc-ai-output" class="hidden max-h-32 overflow-y-auto p-2.5 rounded-xl bg-slate-950/90 border border-cyan-500/30 text-[11px] text-slate-200 leading-relaxed"></div>
+            <div id="calc-ai-output" class="hidden max-h-32 overflow-y-auto p-2.5 rounded-xl bg-slate-950/90 border border-cyan-500/30 text-[11px] text-slate-200 leading-relaxed whitespace-pre-wrap"></div>
         </div>
     </div>
 
@@ -392,6 +401,76 @@
         // 1. CONSTANTS, CATALOGS & FRESH INITIAL STATE
         // =========================================================================
         const GEMINI_API_KEY = "";
+        const AI_KEY_STORAGE = "brainforge_jl_custom_gemini_key_v1";
+
+        function getActiveGeminiKey() {
+            try {
+                const stored = localStorage.getItem(AI_KEY_STORAGE);
+                if (stored && stored.trim()) return stored.trim();
+            } catch (e) {}
+            return GEMINI_API_KEY;
+        }
+
+        function setCustomGeminiKey(key) {
+            try {
+                const clean = String(key || '').trim();
+                if (clean) localStorage.setItem(AI_KEY_STORAGE, clean);
+                else localStorage.removeItem(AI_KEY_STORAGE);
+            } catch (e) {}
+            updateAiStatusBadge();
+        }
+
+        function updateAiStatusBadge() {
+            const hasKey = Boolean(getActiveGeminiKey());
+            const lbl = document.getElementById('header-ai-mode-label');
+            const sub = document.getElementById('tutor-engine-subtitle');
+            if (lbl) lbl.textContent = hasKey ? 'Cloud AI' : 'Smart AI';
+            if (sub) {
+                sub.textContent = hasKey
+                    ? 'Cloud Gemini Connected • Deck-Aware'
+                    : 'Standalone Offline/Online Engine • Deck-Aware';
+            }
+        }
+
+        function openAiSettingsModal() {
+            const currentKey = getActiveGeminiKey();
+            openModal(`
+                <div class="p-6 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="text-lg font-black">🤖 AI Engine & Optional Cloud Key</h3>
+                            <p class="text-xs text-slate-400">BrainForge's built-in Smart AI runs cleanly offline or standalone—even without Gemini open!</p>
+                        </div>
+                        <button onclick="closeModal()" class="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">✕</button>
+                    </div>
+                    <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-200 space-y-1">
+                        <div class="font-extrabold">✅ Built-In Standalone AI Active</div>
+                        <p class="text-[11px] text-emerald-100/80">Your AI Tutor, AI Calculator Solver, Flashcard Generator, Notebook Summarizer, and Focus Reader all work automatically with zero setup.</p>
+                    </div>
+                    <form onsubmit="saveCustomAiKeyForm(event)" class="space-y-3 text-xs">
+                        <div>
+                            <label class="block font-bold text-slate-300 mb-1">Optional: Add a Google Gemini API Key for Cloud AI</label>
+                            <input id="custom-gemini-key-input" type="password" value="${escapeHtml(currentKey)}" placeholder="AIzaSy... (leave blank to use Built-In AI)" class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2.5 text-white font-mono" />
+                            <p class="text-[11px] text-slate-400 mt-1">Saved only in this browser's localStorage. Never shared or uploaded.</p>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-1">
+                            ${currentKey ? `<button type="button" onclick="setCustomGeminiKey(''); closeModal(); showToast('Switched to Built-In Standalone AI.');" class="px-3.5 py-2 rounded-xl bg-rose-500/20 text-rose-200 font-bold">Clear Key</button>` : ''}
+                            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 font-bold">Close</button>
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold">Save Settings</button>
+                        </div>
+                    </form>
+                </div>
+            `);
+        }
+
+        function saveCustomAiKeyForm(e) {
+            e.preventDefault();
+            const inp = document.getElementById('custom-gemini-key-input');
+            const val = inp ? inp.value.trim() : '';
+            setCustomGeminiKey(val);
+            closeModal();
+            showToast(val ? '🔑 Cloud Gemini API Key saved!' : '🤖 Built-In Standalone AI active!');
+        }
 
         const LEVELS = [
             { level: 1, title: 'Student', minXp: 0, badge: '🎒' },
@@ -658,7 +737,7 @@
             audioOn: false,
             scratchpad: '',
             aiMessages: [
-                { role: 'ai', text: 'Hi! I am your AI Study Tutor. Ask me anything about your flashcards, homework, or exam prep!' }
+                { role: 'ai', text: 'Hi! I am your AI Study Tutor. I work completely standalone—even when Gemini is not open—so ask me anything about your flashcards, algebra, geometry, science, history, or exam prep!' }
             ],
             calc: {
                 expr: '',
@@ -819,7 +898,7 @@
         }
 
         // =========================================================================
-        // 2. CORE HELPERS, PROGRESSION, THEME & AVATAR COMPOSITE
+        // 2. CORE HELPERS, PROGRESSION, THEME & STANDALONE + CLOUD AI ENGINE
         // =========================================================================
         function escapeHtml(str) {
             return String(str ?? '')
@@ -975,11 +1054,359 @@
             if (nameEl) nameEl.textContent = state.profile.name || 'Student';
             if (xpBarEl) xpBarEl.style.width = `${info.progressPct}%`;
             if (avatarEl) avatarEl.innerHTML = renderAvatarComposite(28);
+            updateAiStatusBadge();
         }
 
-        async function fetchGeminiWithBackoff(payload, maxRetries = 3) {
-            const apiKey = "";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        // =========================================================================
+        // 2B. STANDALONE SMART AI ENGINE (RUNS EVEN WITHOUT GEMINI OPEN / OFFLINE)
+        // =========================================================================
+        const LOCAL_KNOWLEDGE_BASE = [
+            // Biology & Life Science
+            { keys: ['photosynthesis', 'chloroplast', 'chlorophyll'], answer: '🌱 Photosynthesis (Biology):\nPlants, algae, and some bacteria convert light energy, water (H₂O), and carbon dioxide (CO₂) into glucose (C₆H₁₂O₆) and oxygen (O₂) inside chloroplasts.\n\n• Formula: 6CO₂ + 6H₂O + Light → C₆H₁₂O₆ + 6O₂\n• Light-Dependent Reactions (Thylakoids): Split water, release O₂, and produce ATP & NADPH.\n• Calvin Cycle (Stroma): Uses ATP, NADPH, and CO₂ to build glucose.' },
+            { keys: ['mitochondria', 'atp', 'cellular respiration', 'krebs', 'glycolysis'], answer: '🔋 Cellular Respiration & Mitochondria (Biology):\nMitochondria convert chemical energy from glucose into usable ATP energy.\n\n• Formula: C₆H₁₂O₆ + 6O₂ → 6CO₂ + 6H₂O + ~36–38 ATP\n• 3 Stages: 1) Glycolysis (cytoplasm, 2 ATP), 2) Krebs / Citric Acid Cycle (matrix, 2 ATP), 3) Electron Transport Chain (inner membrane, ~32–34 ATP).' },
+            { keys: ['mitosis', 'meiosis', 'cell division', 'prophase', 'metaphase', 'anaphase', 'telophase'], answer: '🧬 Mitosis vs. Meiosis (Biology):\n• Mitosis: Produces 2 genetically identical diploid (2n) body cells for growth & repair. Stages: Prophase → Metaphase → Anaphase → Telophase (PMAT).\n• Meiosis: Produces 4 genetically unique haploid (n) gametes (sperm/egg) via crossing over and two divisions.' },
+            { keys: ['osmosis', 'diffusion', 'hypertonic', 'hypotonic', 'isotonic', 'active transport'], answer: '💧 Cell Transport & Osmosis (Biology):\n• Diffusion: Passive movement of molecules from high to low concentration.\n• Osmosis: Diffusion of water across a semipermeable membrane toward higher solute concentration.\n• Active Transport: Moves molecules against the concentration gradient (low → high) using ATP energy.' },
+            { keys: ['dna', 'rna', 'transcription', 'translation', 'ribosome', 'genetics', 'punnett', 'allele'], answer: '🧬 Genetics, DNA & Protein Synthesis (Biology):\n• DNA Base Pairing: Adenine–Thymine (A-T) and Cytosine–Guanine (C-G); in RNA, Uracil (U) replaces Thymine.\n• Transcription: DNA → mRNA in the nucleus.\n• Translation: Ribosomes read mRNA codons (3 bases) using tRNA to assemble amino acids into proteins.' },
+            { keys: ['evolution', 'natural selection', 'darwin', 'adaptation', 'speciation'], answer: '🦎 Evolution & Natural Selection (Biology):\nProposed by Charles Darwin: organisms with heritable traits better suited to their environment survive and reproduce more successfully ("survival of the fittest"), gradually shifting allele frequencies in a population over generations.' },
+            { keys: ['ecology', 'ecosystem', 'food web', 'trophic', 'biome', 'carrying capacity'], answer: '🌍 Ecology & Ecosystems (Biology):\n• Energy Flow: Producers (autotrophs) → Primary Consumers (herbivores) → Secondary/Tertiary Consumers → Decomposers.\n• 10% Rule: Only ~10% of energy transfers from one trophic level to the next; the rest is lost as heat.' },
+            { keys: ['cell', 'eukaryote', 'prokaryote', 'nucleus', 'organelle', 'membrane'], answer: '🔬 Prokaryotic vs. Eukaryotic Cells (Biology):\n• Prokaryotes (Bacteria/Archaea): No nucleus or membrane-bound organelles; circular DNA.\n• Eukaryotes (Plants, Animals, Fungi, Protists): True membrane-bound nucleus, mitochondria, ER, Golgi apparatus, and linear chromosomes.' },
+
+            // Chemistry
+            { keys: ['atom', 'proton', 'neutron', 'electron', 'isotope', 'valence'], answer: '⚛️ Atomic Structure (Chemistry):\n• Protons (+1 charge, mass ~1 amu) & Neutrons (0 charge, mass ~1 amu) form the nucleus.\n• Electrons (-1 charge) orbit in energy shells; valence electrons in the outer shell determine chemical reactivity.\n• Isotopes: Atoms of the same element (same protons) with different numbers of neutrons.' },
+            { keys: ['covalent', 'ionic', 'metallic bond', 'chemical bond', 'molecule', 'compound'], answer: '🔗 Chemical Bonding (Chemistry):\n• Ionic Bond: Transfer of electrons between a metal and a nonmetal, creating oppositely charged ions (e.g., NaCl).\n• Covalent Bond: Sharing of electron pairs between nonmetals (e.g., H₂O, CO₂).\n• Metallic Bond: Delocalized "sea of electrons" shared among metal cations.' },
+            { keys: ['periodic table', 'element', 'atomic number', 'noble gas', 'halogen', 'alkali'], answer: '🧪 The Periodic Table (Chemistry):\n• Organized by increasing Atomic Number (number of protons).\n• Groups (Vertical Columns): Elements share the same number of valence electrons and similar reactivity (Group 1 = Alkali Metals, Group 17 = Halogens, Group 18 = Noble Gases).\n• Periods (Horizontal Rows): Indicate the number of electron shells.' },
+            { keys: ['acid', 'base', 'ph', 'neutralization', 'buffer'], answer: '🧫 Acids, Bases & pH Scale (Chemistry):\n• pH Scale (0–14): pH < 7 is acidic (high H⁺), pH = 7 is neutral (pure water), pH > 7 is basic/alkaline (high OH⁻).\n• Neutralization Reaction: Acid + Base → Salt + Water (e.g., HCl + NaOH → NaCl + H₂O).' },
+            { keys: ['mole', 'molarity', 'stoichiometry', 'avogadro', 'balancing equations'], answer: '⚖️ Stoichiometry & The Mole (Chemistry):\n• 1 Mole = 6.022 × 10²³ particles (Avogadro’s number).\n• Molar Mass: Mass in grams of 1 mole of a substance (from periodic table atomic masses).\n• Conservation of Mass: Chemical equations must have equal atoms of each element on both reactant and product sides.' },
+
+            // Physics
+            { keys: ['newton', 'force', 'inertia', 'f=ma', 'friction', 'gravity', 'momentum'], answer: '🚀 Newton’s Laws & Forces (Physics):\n1. First Law (Inertia): An object stays at rest or in constant motion unless acted on by a net external force.\n2. Second Law: F = ma (Net Force = mass × acceleration, measured in Newtons).\n3. Third Law: For every action force, there is an equal and opposite reaction force.\n• Momentum: p = mv (conserved in closed collisions).' },
+            { keys: ['kinetic energy', 'potential energy', 'conservation of energy', 'work', 'power'], answer: '⚡ Energy, Work & Power (Physics):\n• Kinetic Energy: KE = ½mv² (energy of motion).\n• Gravitational Potential Energy: PE = mgh.\n• Work: W = F·d·cos(θ) (measured in Joules); Power: P = W / t (measured in Watts).' },
+            { keys: ['velocity', 'acceleration', 'kinematics', 'speed', 'displacement'], answer: '🏎️ Kinematics & Motion (Physics):\n• Speed = Distance / Time (scalar); Velocity = Displacement / Time (vector with direction).\n• Acceleration: a = (v_f - v_i) / t.\n• Key Equation: d = v_i·t + ½at² and v_f² = v_i² + 2ad.' },
+            { keys: ['electricity', 'ohm', 'voltage', 'current', 'resistance', 'circuit', 'magnetism'], answer: '🔌 Electricity & Ohm’s Law (Physics):\n• Ohm’s Law: V = I × R (Voltage in Volts = Current in Amps × Resistance in Ohms).\n• Series Circuit: Single path; current is equal everywhere, resistances add up (R_total = R₁ + R₂).\n• Parallel Circuit: Multiple branches; voltage is equal across branches.' },
+            { keys: ['wave', 'frequency', 'wavelength', 'light', 'refraction', 'reflection', 'sound'], answer: '🌊 Waves, Sound & Light (Physics):\n• Wave Speed Equation: v = f × λ (speed = frequency × wavelength).\n• Reflection: Wave bounces off a surface (angle of incidence = angle of reflection).\n• Refraction: Wave bends when changing speed as it enters a new medium.' },
+
+            // Math (Algebra, Geometry, Trigonometry, Calculus, Statistics)
+            { keys: ['pythagorean', 'hypotenuse', 'right triangle'], answer: '📐 Pythagorean Theorem (Geometry):\nIn any right triangle with legs a and b and hypotenuse c:\n• a² + b² = c²\n• Common triples: (3, 4, 5), (5, 12, 13), (8, 15, 17).' },
+            { keys: ['quadratic', 'parabola', 'discriminant', 'vertex'], answer: '📈 Quadratic Functions (Algebra):\nStandard Form: ax² + bx + c = 0\n• Quadratic Formula: x = (-b ± √(b² - 4ac)) / (2a)\n• Discriminant (b² - 4ac): > 0 gives 2 real roots; = 0 gives 1 real root; < 0 gives 2 complex roots.\n• Axis of Symmetry: x = -b / (2a).' },
+            { keys: ['slope', 'linear equation', 'y=mx+b', 'intercept'], answer: '📊 Linear Equations & Slope (Algebra):\n• Slope-Intercept Form: y = mx + b (m = slope, b = y-intercept).\n• Slope Formula: m = (y₂ - y₁) / (x₂ - x₁).\n• Parallel lines have equal slopes; perpendicular lines have opposite-reciprocal slopes (-1/m).' },
+            { keys: ['trigonometry', 'sohcahtoa', 'sine', 'cosine', 'tangent', 'unit circle'], answer: '📐 Trigonometry Basics (SOH-CAH-TOA):\nFor an acute angle θ in a right triangle:\n• sin(θ) = Opposite / Hypotenuse\n• cos(θ) = Adjacent / Hypotenuse\n• tan(θ) = Opposite / Adjacent = sin(θ) / cos(θ)\n• Pythagorean Identity: sin²(θ) + cos²(θ) = 1.' },
+            { keys: ['area', 'volume', 'circle', 'circumference', 'cylinder', 'sphere', 'triangle'], answer: '📏 Essential Geometry Formulas:\n• Circle: Area = πr², Circumference = 2πr\n• Triangle: Area = ½bh\n• Cylinder: Volume = πr²h\n• Sphere: Volume = (4/3)πr³, Surface Area = 4πr²' },
+            { keys: ['derivative', 'integral', 'calculus', 'limit'], answer: '∫ Calculus Essentials:\n• Limit: Describes the value a function approaches as the input approaches some value.\n• Derivative f′(x): Instantaneous rate of change / slope of the tangent line. Power Rule: d/dx [xⁿ] = n·xⁿ⁻¹.\n• Integral ∫f(x)dx: Accumulation / area under a curve (inverse operation of differentiation).' },
+            { keys: ['probability', 'mean', 'median', 'mode', 'standard deviation', 'statistics'], answer: '🎲 Statistics & Probability:\n• Mean: Sum of all values divided by count.\n• Median: Middle value when sorted in order.\n• Mode: Most frequently occurring value.\n• Probability: P(Event) = (Favorable Outcomes) / (Total Possible Outcomes).' },
+
+            // History & Social Studies
+            { keys: ['american revolution', 'declaration of independence', '1776', 'george washington'], answer: '🗽 American Revolution (1775–1783):\n• Causes: British taxes without colonial representation (Stamp Act, Townshend Acts, Tea Act) and the Intolerable Acts.\n• July 4, 1776: Declaration of Independence drafted primarily by Thomas Jefferson.\n• Turning Points: Battle of Saratoga (1777, brought French alliance) and Battle of Yorktown (1781), ending with the 1783 Treaty of Paris.' },
+            { keys: ['constitution', 'bill of rights', 'branches of government', 'amendment', 'federalism'], answer: '🏛️ U.S. Constitution & Government:\n• 3 Branches (Separation of Powers & Checks and Balances): Legislative (Congress makes laws), Executive (President enforces laws), Judicial (Supreme Court interprets laws).\n• Bill of Rights: First 10 Amendments guaranteeing freedoms like speech, religion, press (1st), due process (5th), and states’ rights (10th).' },
+            { keys: ['civil war', 'emancipation', 'lincoln', 'gettysburg', 'reconstruction'], answer: '⚔️ U.S. Civil War & Reconstruction (1861–1877):\n• Causes: Sectional conflict over slavery, states’ rights, and westward expansion.\n• Key Events: Emancipation Proclamation (1863), Battle of Gettysburg (1863), Appomattox surrender (1865).\n• Reconstruction Amendments: 13th (abolished slavery), 14th (birthright citizenship & equal protection), 15th (voting rights regardless of race).' },
+            { keys: ['world war 1', 'ww1', 'world war i', 'versailles', 'trench warfare'], answer: '🌍 World War I (1914–1918):\n• MAIN Causes: Militarism, Alliances, Imperialism, and Nationalism (triggered by the assassination of Archduke Franz Ferdinand).\n• Features: Trench warfare, machine guns, poison gas, and U.S. entry in 1917.\n• Ended with the 1919 Treaty of Versailles, placing harsh reparations on Germany and creating the League of Nations.' },
+            { keys: ['world war 2', 'ww2', 'world war ii', 'holocaust', 'pearl harbor', 'd-day', 'cold war'], answer: '🌍 World War II (1939–1945) & Cold War:\n• Axis Powers (Germany, Italy, Japan) vs. Allied Powers (UK, USSR, USA, China).\n• Key Turning Points: Stalingrad, Midway, D-Day (Normandy, 1944), and the end of the war in 1945.\n• Followed by the Cold War (1947–1991): Geopolitical and ideological rivalry between the capitalist USA and communist USSR.' },
+            { keys: ['renaissance', 'industrial revolution', 'french revolution', 'enlightenment', 'mesopotamia', 'rome', 'egypt'], answer: '📜 World History Highlights:\n• Enlightenment (17th–18th c.): Thinkers like Locke, Montesquieu, and Rousseau championed natural rights, separation of powers, and social contracts.\n• French Revolution (1789): Overthrew absolute monarchy for liberty, equality, and fraternity.\n• Industrial Revolution: Shift from hand production to steam-powered factories, urbanization, and railroads.' },
+            { keys: ['economics', 'supply and demand', 'inflation', 'gdp', 'opportunity cost', 'scarcity'], answer: '💹 Economics Principles:\n• Scarcity & Opportunity Cost: Unlimited wants vs. limited resources; opportunity cost is the value of the next best alternative given up.\n• Supply & Demand: Price rises when demand increases or supply drops, and falls when supply rises or demand drops.\n• GDP (Gross Domestic Product): Total market value of all final goods and services produced in a country in a year.' },
+
+            // English & Literature
+            { keys: ['shakespeare', 'romeo and juliet', 'macbeth', 'hamlet'], answer: '🎭 William Shakespeare (1564–1616):\nEnglish dramatist and poet who wrote 37+ plays (tragedies like Hamlet, Macbeth, Othello, Romeo and Juliet; comedies like A Midsummer Night’s Dream) and 154 sonnets in iambic pentameter.' },
+            { keys: ['metaphor', 'simile', 'personification', 'alliteration', 'hyperbole', 'figurative language', 'irony', 'foreshadowing'], answer: '✍️ Literary Devices & Figurative Language:\n• Simile: Comparison using "like" or "as" (e.g., "brave as a lion").\n• Metaphor: Direct comparison without "like" or "as" (e.g., "time is a thief").\n• Personification: Giving human qualities to non-human objects.\n• Foreshadowing: Clues hinting at events later in the plot.\n• Irony: Contrast between expectation and reality.' },
+            { keys: ['thesis', 'essay', 'rhetoric', 'ethos', 'pathos', 'logos', 'grammar', 'clause'], answer: '📝 Essay Writing & Rhetoric (English):\n• Thesis Statement: Clear, arguable central claim at the end of your introduction.\n• Rhetorical Appeals: Ethos (credibility/trust), Pathos (emotion), Logos (logic & evidence).\n• Structure: Introduction (Hook + Thesis) → Body Paragraphs (Claim + Evidence + Analysis) → Conclusion.' },
+
+            // Computer Science & Geography
+            { keys: ['algorithm', 'variable', 'loop', 'function', 'binary', 'computer science', 'html', 'python', 'javascript'], answer: '💻 Computer Science Fundamentals:\n• Binary: Base-2 number system (0s and 1s) used by computers to store all data.\n• Algorithm: Step-by-step finite instructions to solve a problem.\n• Core Constructs: Variables (store data), Conditionals (if/else decisions), Loops (for/while repetition), and Functions (reusable code blocks).' },
+            { keys: ['continent', 'latitude', 'longitude', 'plate tectonics', 'climate', 'geography', 'ocean'], answer: '🗺️ Geography & Earth Science:\n• Latitude runs east–west (measures distance north/south of the Equator); Longitude runs north–south (measures east/west of the Prime Meridian).\n• Plate Tectonics: Earth’s lithosphere is divided into plates whose collisions, divergences, and sliding cause mountains, earthquakes, and volcanoes.' },
+
+            // Study Strategies
+            { keys: ['study tip', 'memorize', 'active recall', 'spaced repetition', 'procrastination'], answer: '🧠 Top Science-Backed Study Techniques:\n1. Active Recall: Test yourself using flashcards or blank-page brain dumps before checking your notes.\n2. Spaced Repetition: Review material over increasing intervals (Day 1 → Day 3 → Day 7).\n3. Feynman Technique: Explain the topic out loud in simple words to spot any gaps in your understanding.' }
+        ];
+
+        function classifyTopicSubject(q) {
+            const lower = q.toLowerCase();
+            if (/\b(cell|dna|rna|gene|protein|enzyme|plant|animal|human|heart|brain|muscle|nerve|blood|bacteria|virus|evolution|species|habitat|ecology|biome|organ|tissue|digest|respir|immune)\b/.test(lower)) return 'Biology';
+            if (/\b(atom|molecule|element|ion|acid|base|ph|gas|liquid|solid|reaction|electron|proton|neutron|periodic|compound|solution|mole|bond)\b/.test(lower)) return 'Chemistry';
+            if (/\b(force|motion|speed|velocity|accelerat|energy|gravity|magnet|electric|circuit|wave|light|sound|mass|friction|momentum|heat|temperature|planet|star|galaxy|solar)\b/.test(lower)) return 'Physics & Astronomy';
+            if (/\b(equation|algebra|geometry|triangle|circle|angle|fraction|percent|ratio|graph|function|polynomial|matrix|integral|derivative|probability|mean|median|number|prime)\b/.test(lower)) return 'Mathematics';
+            if (/\b(war|revolution|empire|king|queen|president|treaty|ancient|medieval|century|civilization|colony|independence|amendment|constitution|democracy|monarchy|dynasty)\b/.test(lower)) return 'History & Civics';
+            if (/\b(poem|poetry|novel|story|character|theme|plot|author|metaphor|simile|grammar|noun|verb|adjective|essay|thesis|rhetoric|literature)\b/.test(lower)) return 'English & Literature';
+            if (/\b(country|continent|capital|river|mountain|ocean|climate|weather|map|latitude|longitude|volcano|earthquake|population)\b/.test(lower)) return 'Geography & Earth Science';
+            if (/\b(code|coding|program|algorithm|data|network|internet|cpu|memory|database|software|hardware|array|loop|function)\b/.test(lower)) return 'Computer Science';
+            if (/\b(market|money|price|supply|demand|tax|bank|trade|gdp|inflation|business|economy)\b/.test(lower)) return 'Economics';
+            return 'Academic Studies';
+        }
+
+        function extractCleanTopicPhrase(rawPrompt) {
+            return String(rawPrompt || '')
+                .replace(/^(can you\s+)?(please\s+)?(explain|tell me about|what is|what are|who is|who was|how does|how do|define|summarize|teach me about|help me understand|describe)\s+/i, '')
+                .replace(/[?.!]+$/, '')
+                .trim();
+        }
+                const cLeft = quadMatch[3] ? parseFloat(quadMatch[3].replace(/\s+/g, '')) : 0;
+                const cRight = parseFloat(quadMatch[4]);
+                const c = cLeft - cRight;
+
+                if (a !== 0 && Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c)) {
+                    const disc = b * b - 4 * a * c;
+                    if (disc < 0) {
+                        return `Step-by-Step Quadratic Solution (${a}x² + ${b}x + ${c} = 0):\n• Discriminant Δ = b² - 4ac = ${disc}\n• Since Δ < 0, there are no real number solutions (2 complex roots).`;
+                    }
+                    const sqrtD = Math.sqrt(disc);
+                    const x1 = Number(((-b + sqrtD) / (2 * a)).toFixed(6));
+                    const x2 = Number(((-b - sqrtD) / (2 * a)).toFixed(6));
+                    return `Step-by-Step Quadratic Solution (${a}x² + ${b}x + ${c} = 0):\n` +
+                        `• Step 1: Compute discriminant Δ = (${b})² - 4(${a})(${c}) = ${disc}\n` +
+                        `• Step 2: Apply x = (-b ± √Δ) / (2a) = (${-b} ± ${Number(sqrtD.toFixed(6))}) / ${2 * a}\n` +
+                        `• Final Answer: ${x1 === x2 ? `x = ${x1}` : `x = ${x1} or x = ${x2}`}`;
+                }
+            }
+
+            // 2. Linear equation solver: ax + b = c
+            const eqMatch = stripped.match(/^([+-]?\d*\.?\d*)\s*x\s*([+-]\s*\d+\.?\d*)?\s*=\s*([+-]?\d+\.?\d*)$/i);
+            if (eqMatch) {
+                const aStr = eqMatch[1].replace(/\s+/g, '');
+                const a = (aStr === '' || aStr === '+') ? 1 : (aStr === '-' ? -1 : parseFloat(aStr));
+                const b = eqMatch[2] ? parseFloat(eqMatch[2].replace(/\s+/g, '')) : 0;
+                const c = parseFloat(eqMatch[3]);
+                if (a !== 0 && Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c)) {
+                    const rhs = Number((c - b).toFixed(8));
+                    const xVal = Number((rhs / a).toFixed(8));
+                    const bOp = b >= 0 ? `Subtract ${b} from both sides` : `Add ${Math.abs(b)} to both sides`;
+                    return `Step-by-Step Solution for ${a}x ${b >= 0 ? '+ ' + b : '- ' + Math.abs(b)} = ${c}:\n` +
+                        `• Step 1: ${bOp} → ${a}x = ${rhs}\n` +
+                        `• Step 2: Divide both sides by ${a} → x = ${rhs} / ${a}\n` +
+                        `• Final Answer: x = ${xVal}`;
+                }
+            }
+
+            // 3. Direct scientific/arithmetic expression evaluation
+            const cleanedExpr = text
+                .replace(/what\s+is|calculate|evaluate|simplify|solve|\?/gi, '')
+                .trim();
+            if (/^(?:[0-9+\-*/().^×÷−π\s]|sqrt|sin|cos|tan)+$/i.test(cleanedExpr) && /\d/.test(cleanedExpr)) {
+                try {
+                    const res = evaluateSafeMathExpression(cleanedExpr);
+                    return `Step-by-Step Evaluation:\n• Expression: ${cleanedExpr}\n• Apply order of operations (Parentheses → Exponents/Functions → Multiply/Divide → Add/Subtract)\n• Final Answer: ${res}`;
+                } catch (e) {}
+            }
+            return null;
+        }
+
+        function generateLocalTutorReply(userPrompt, priorMessages = []) {
+            const q = String(userPrompt || '').trim();
+            const lower = q.toLowerCase();
+            const deck = getActiveStudySet();
+
+            // 1. Check math / algebra solver first
+            const mathSolved = solveLinearOrMathLocal(q);
+            if (mathSolved) return mathSolved;
+
+            // 2. Quick-action follow-ups ("explain simpler", "step-by-step", "quiz me")
+            const lastUserTopic = [...priorMessages]
+                .reverse()
+                .find(m => m.role === 'user' && m.text.toLowerCase() !== lower && m.text.length > 3)?.text || '';
+
+            if (lower.includes('quiz me') || lower.includes('practice question')) {
+                if (deck && deck.cards.length > 0) {
+                    const card = deck.cards[Math.floor(Math.random() * deck.cards.length)];
+                    return `🧠 Quick Practice Question (from "${deck.title}"):\n\nQuestion: What is the definition or meaning of "${card.term}"?\n\n(Think of your answer first! Reveal: ${card.def})`;
+                }
+                const sample = ARCADE_QUESTION_BANK[Math.floor(Math.random() * ARCADE_QUESTION_BANK.length)];
+                return `🧠 Quick Practice Question:\n\n${sample.q}\nOptions: ${sample.options.join(' | ')}\n\n(Correct Answer: ${sample.options[sample.answer]})`;
+            }
+
+            if ((lower.includes('explain the last topic') || lower.includes('step-by-step guidance')) && lastUserTopic) {
+                const baseAns = generateLocalTutorReply(lastUserTopic, []);
+                return lower.includes('step-by-step')
+                    ? `🪜 Step-by-Step Breakdown for "${lastUserTopic}":\n1. Identify the core concept or formula involved.\n2. Break the problem into smaller parts.\n3. Verify your conclusion:\n\n${baseAns}`
+                    : `💡 Simple Explanation of "${lastUserTopic}":\n\n${baseAns}`;
+            }
+
+            // 3. Match built-in subject knowledge base (word-boundary aware so "war" doesn't match "software")
+            let bestEntry = null;
+            let bestScore = 0;
+            for (const entry of LOCAL_KNOWLEDGE_BASE) {
+                let score = 0;
+                for (const k of entry.keys) {
+                    const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const rx = new RegExp(`\\b${escaped}\\b`, 'i');
+                    if (rx.test(lower)) score += k.length + 5;
+                    else if (k.length >= 5 && lower.includes(k)) score += k.length;
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestEntry = entry;
+                }
+            }
+            if (bestEntry && bestScore > 0) {
+                return bestEntry.answer;
+            }
+
+            // 4. Search all study decks for matching terms/definitions
+            const orderedDecks = deck
+                ? [deck, ...state.studySets.filter(d => d.id !== deck.id)]
+                : state.studySets;
+
+            for (const d of orderedDecks) {
+                if (!d || !d.cards.length) continue;
+                const matchedCards = d.cards.filter(c =>
+                    lower.includes(c.term.toLowerCase()) ||
+                    c.term.toLowerCase().split(/\s+/).some(w => w.length > 3 && lower.includes(w)) ||
+                    c.def.toLowerCase().split(/\s+/).some(w => w.length > 4 && lower.includes(w))
+                );
+                if (matchedCards.length > 0) {
+                    const top = matchedCards.slice(0, 3).map(c => `• ${c.term}: ${c.def}`).join('\n');
+                    return `📚 From your deck "${d.title}":\n\n${top}`;
+                }
+            }
+
+            // 5. Search Smart Notebook pages
+            for (const page of state.notebook.pages || []) {
+                if (!page || !page.content.trim()) continue;
+                const keywords = lower.split(/\W+/).filter(w => w.length > 3);
+                const matchingLines = page.content
+                    .split('\n')
+                    .map(l => l.trim())
+                    .filter(l => l && keywords.some(kw => l.toLowerCase().includes(kw)));
+                if (matchingLines.length > 0) {
+                    return `📓 From your notebook "${page.title}":\n\n${matchingLines.slice(0, 4).map(l => '• ' + l).join('\n')}`;
+                }
+            }
+
+            // 6. Subject-aware study guide response (focuses on explaining the subject itself)
+            const topicPhrase = extractCleanTopicPhrase(q) || q;
+            const subject = classifyTopicSubject(q);
+            return `📘 ${subject} — Topic Guide: "${topicPhrase}"\n\n` +
+                `• Overview: "${topicPhrase}" is a core concept in ${subject}. To master it, focus on its definition, cause-and-effect relationships, and how it connects to broader principles in ${subject}.\n` +
+                `• What to Know for Exams:\n` +
+                `  1. Definition & Purpose: Be able to define "${topicPhrase}" in one clear sentence and state why it matters.\n` +
+                `  2. Key Components / Steps: Break "${topicPhrase}" into its main parts, stages, or rules.\n` +
+                `  3. Compare & Contrast: Know how "${topicPhrase}" differs from closely related terms in ${subject}.\n\n` +
+                `💡 Ask me a specific question about "${topicPhrase}" (for example: "What causes ${topicPhrase}?", "Give an example of ${topicPhrase}", or add a free Gemini API key in 🔑 Key for live web-connected explanations)!`;
+        }
+                const sample = ARCADE_QUESTION_BANK[Math.floor(Math.random() * ARCADE_QUESTION_BANK.length)];
+                return `🧠 Quick Practice Question:\n\n${sample.q}\nOptions: ${sample.options.join(' | ')}\n\n(Correct Answer: ${sample.options[sample.answer]})`;
+            }
+
+            if ((lower.includes('explain the last topic') || lower.includes('step-by-step guidance')) && lastUserTopic) {
+                const baseAns = generateLocalTutorReply(lastUserTopic, []);
+                return lower.includes('step-by-step')
+                    ? `🪜 Step-by-Step Breakdown for "${lastUserTopic}":\n1. Identify the core concept or formula involved.\n2. Break the problem into smaller parts.\n3. Verify your conclusion:\n\n${baseAns}`
+                    : `💡 Simple Explanation of "${lastUserTopic}":\n\n${baseAns}`;
+            }
+
+            // 3. Search all study decks (prioritizing active deck) for matching terms/definitions
+            const orderedDecks = deck
+                ? [deck, ...state.studySets.filter(d => d.id !== deck.id)]
+                : state.studySets;
+
+            for (const d of orderedDecks) {
+                if (!d || !d.cards.length) continue;
+                const matchedCards = d.cards.filter(c =>
+                    lower.includes(c.term.toLowerCase()) ||
+                    c.term.toLowerCase().split(/\s+/).some(w => w.length > 3 && lower.includes(w)) ||
+                    c.def.toLowerCase().split(/\s+/).some(w => w.length > 4 && lower.includes(w))
+                );
+                if (matchedCards.length > 0) {
+                    const top = matchedCards.slice(0, 3).map(c => `• ${c.term}: ${c.def}`).join('\n');
+                    return `📚 From your deck "${d.title}":\n\n${top}\n\nTip: Try flipping these cards in Study Studio to test your recall!`;
+                }
+            }
+
+            // 4. Search Smart Notebook pages
+            for (const page of state.notebook.pages || []) {
+                if (!page || !page.content.trim()) continue;
+                const keywords = lower.split(/\W+/).filter(w => w.length > 3);
+                const matchingLines = page.content
+                    .split('\n')
+                    .map(l => l.trim())
+                    .filter(l => l && keywords.some(kw => l.toLowerCase().includes(kw)));
+                if (matchingLines.length > 0) {
+                    return `📓 Found in your notebook "${page.title}":\n\n${matchingLines.slice(0, 4).map(l => '• ' + l).join('\n')}`;
+                }
+            }
+
+            // 5. Match built-in academic knowledge base
+            for (const entry of LOCAL_KNOWLEDGE_BASE) {
+                if (entry.keys.some(k => lower.includes(k))) {
+                    return entry.answer;
+                }
+            }
+
+            // 6. Helpful structured study coach response for any open-ended topic
+            const deckHint = deck && deck.cards.length
+                ? `\n\nYour active deck "${deck.title}" has ${deck.cards.length} cards ready—ask me to "quiz me" or ask about any term in it!`
+                : `\n\nTip: Create or paste notes into a deck in Study Studio and I can quiz you or summarize them automatically.`;
+
+            return `Here is a structured study breakdown for "${q}":\n` +
+                `• 1. Core Definition: Identify the main term, rule, or formula behind "${q}".\n` +
+                `• 2. Key Mechanism: Ask "how" and "why" it works step-by-step.\n` +
+                `• 3. Example Check: Apply it to one concrete practice problem to lock it into memory.${deckHint}`;
+        }
+
+        function generateLocalFlashcardsFromText(rawText, maxCards = 6) {
+            const text = String(rawText || '').trim();
+            if (!text) return [];
+
+            // First check explicit "Term | Definition" or "Term: Definition" or "Term - Definition" lines
+            const explicitCards = [];
+            const lines = text.split(/\n+/).map(l => l.replace(/^[•\-*☐★]\s*/, '').trim()).filter(Boolean);
+            for (const line of lines) {
+                const match = line.match(/^([^:|–—-]{2,60})\s*(?:\||:|—|–|\s-\s)\s*(.{6,260})$/);
+                if (match) {
+                    explicitCards.push({ term: match[1].trim(), def: match[2].trim() });
+                }
+            }
+            if (explicitCards.length >= 2) {
+                return explicitCards.slice(0, maxCards);
+            }
+
+            // Otherwise extract sentences and build clean term/definition cards
+            const sentences = text
+                .replace(/\n+/g, '. ')
+                .split(/(?<=[.!?])\s+/)
+                .map(s => s.trim())
+                .filter(s => s.length >= 14);
+
+            if (sentences.length >= 2) {
+                return sentences.slice(0, maxCards).map((sent, i) => {
+                    const isMatch = sent.match(/^([A-Za-z0-9\s'-]{2,42})\s+(?:is|are|refers to|means|produces|converts)\s+(.+)$/i);
+                    if (isMatch) {
+                        return { term: isMatch[1].trim(), def: isMatch[2].replace(/\.$/, '').trim() };
+                    }
+                    const words = sent.split(/\s+/);
+                    const label = words.slice(0, Math.min(4, words.length)).join(' ').replace(/[,:;!?]+$/, '');
+                    return {
+                        term: `${label}... (Concept #${i + 1})`,
+                        def: sent
+                    };
+                });
+            }
+
+            // Single short topic string fallback
+            const topic = text.slice(0, 42);
+            return [
+                { term: `${topic} — Core Definition`, def: `Fundamental concept, meaning, and scope of ${topic}.` },
+                { term: `${topic} — Primary Mechanism`, def: `How ${topic} operates step-by-step and its key components.` },
+                { term: `${topic} — Key Cause / Input`, def: `Essential conditions or inputs required for ${topic}.` },
+                { term: `${topic} — Major Result / Output`, def: `Primary outcome or effect produced by ${topic}.` },
+                { term: `${topic} — Real-World Application`, def: `Practical example showing ${topic} in action.` },
+                { term: `${topic} — Exam Review Point`, def: `Crucial distinction to remember on quizzes about ${topic}.` }
+            ].slice(0, maxCards);
+        }
+
+        function summarizeTextLocally(rawText, maxBullets = 4) {
+            const text = String(rawText || '').trim();
+            if (!text) return '';
+            const sentences = text
+                .replace(/\n+/g, '. ')
+                .split(/(?<=[.!?])\s+/)
+                .map(s => s.replace(/^[•\-*☐★]\s*/, '').trim())
+                .filter(s => s.length >= 10);
+
+            if (sentences.length === 0) return `• ${text}`;
+            return sentences.slice(0, maxBullets).map(s => `• ${s}`).join('\n');
+        }
+
+        async function fetchGeminiWithBackoff(payload, maxRetries = 2) {
+            const apiKey = getActiveGeminiKey();
+            if (!apiKey) return null; // Cleanly skip network call and use built-in standalone AI when no API key is configured
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
 
             for (let attempt = 0; attempt <= maxRetries; attempt++) {
                 try {
@@ -994,14 +1421,14 @@
                     }
 
                     if ((res.status === 429 || res.status >= 500) && attempt < maxRetries) {
-                        const delayMs = 1000 * Math.pow(2, attempt);
+                        const delayMs = 800 * Math.pow(2, attempt);
                         await new Promise(r => setTimeout(r, delayMs));
                         continue;
                     }
                     return null;
                 } catch (e) {
                     if (attempt < maxRetries) {
-                        const delayMs = 1000 * Math.pow(2, attempt);
+                        const delayMs = 800 * Math.pow(2, attempt);
                         await new Promise(r => setTimeout(r, delayMs));
                         continue;
                     }
@@ -1334,15 +1761,7 @@
                 : [];
 
             if (!cards.length) {
-                const shortTitle = topic.slice(0, 32);
-                cards = [
-                    { term: `${shortTitle} — Core Concept`, def: `Fundamental principle and definition of ${shortTitle}.` },
-                    { term: `${shortTitle} — Key Cause`, def: `Primary factor that drives or initiates ${shortTitle}.` },
-                    { term: `${shortTitle} — Key Effect`, def: `Major outcome or result produced by ${shortTitle}.` },
-                    { term: `${shortTitle} — Real-World Example`, def: `Practical application observed in everyday study of ${shortTitle}.` },
-                    { term: `${shortTitle} — Important Formula/Rule`, def: `Essential rule used to analyze ${shortTitle}.` },
-                    { term: `${shortTitle} — Exam Takeaway`, def: `High-yield summary point to remember on quizzes.` }
-                ];
+                cards = generateLocalFlashcardsFromText(topic, 6);
             }
 
             const title = topic.length > 34 ? topic.slice(0, 34) + '...' : topic;
@@ -2101,7 +2520,6 @@
             } else if (skinId === 'cuddle') {
                 bodyFill = '#ec4899';
                 outlineColor = '#831843';
-                // Bear ears
                 ctx.fillStyle = '#ec4899';
                 ctx.strokeStyle = '#831843';
                 ctx.lineWidth = 2.5;
@@ -2113,7 +2531,6 @@
             } else if (skinId === 'fishstick') {
                 bodyFill = '#f97316';
                 outlineColor = '#0c4a6e';
-                // Dorsal fin crest
                 ctx.fillStyle = '#38bdf8';
                 ctx.beginPath();
                 ctx.moveTo(-4, -18);
@@ -2160,7 +2577,6 @@
 
             // Skin chest/outfit overlays
             if (skinId === 'peely') {
-                // Tuxedo tie
                 ctx.fillStyle = '#0f172a';
                 ctx.beginPath();
                 ctx.moveTo(0, 3);
@@ -2178,7 +2594,6 @@
                 ctx.fillStyle = '#0284c7';
                 ctx.fillRect(-12, 4, 24, 9);
             } else if (skinId === 'drift') {
-                // Gold & pink rift trim
                 ctx.strokeStyle = '#facc15';
                 ctx.lineWidth = 2;
                 ctx.beginPath();
@@ -2191,7 +2606,6 @@
                 ctx.arc(0, 8, 4.5, 0, Math.PI * 2);
                 ctx.fill();
             } else if (skinId === 'galaxy') {
-                // Twinkling stars on body
                 ctx.fillStyle = '#ffffff';
                 ctx.fillRect(-7, 5, 2, 2);
                 ctx.fillRect(5, 8, 2, 2);
@@ -2214,7 +2628,6 @@
                 ctx.arc(0, -4, 11, 0, Math.PI * 2);
                 ctx.stroke();
             } else if (skinId === 'blackknight') {
-                // Armored visor with glowing red eyes
                 ctx.fillStyle = '#09090b';
                 ctx.beginPath();
                 ctx.roundRect(-10, -9, 20, 8, 4);
@@ -2225,14 +2638,12 @@
                 ctx.arc(5.5, -5, 2.3, 0, Math.PI * 2);
                 ctx.fill();
             } else if (skinId === 'raven') {
-                // Glowing purple eyes in shadow hood
                 ctx.fillStyle = '#c084fc';
                 ctx.beginPath();
                 ctx.arc(-4.5, -5, 3, 0, Math.PI * 2);
                 ctx.arc(5.5, -5, 3, 0, Math.PI * 2);
                 ctx.fill();
             } else {
-                // Character eyes
                 ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
                 ctx.arc(-5, -5, 4.2, 0, Math.PI * 2);
@@ -2280,21 +2691,18 @@
                 ctx.clearRect(0, 0, W, H);
 
                 if (mode === 'fishtopia') {
-                    // Sky gradient
                     const skyGrad = ctx.createLinearGradient(0, 0, 0, 110);
                     skyGrad.addColorStop(0, cfg.skyTop);
                     skyGrad.addColorStop(1, cfg.skyBot);
                     ctx.fillStyle = skyGrad;
                     ctx.fillRect(0, 0, W, 110);
 
-                    // Water gradient
                     const waterGrad = ctx.createLinearGradient(0, 110, 0, H);
                     waterGrad.addColorStop(0, cfg.waterTop);
                     waterGrad.addColorStop(1, cfg.waterBot);
                     ctx.fillStyle = waterGrad;
                     ctx.fillRect(0, 110, W, H - 110);
 
-                    // Underwater sunbeams
                     ctx.fillStyle = 'rgba(255,255,255,0.06)';
                     for (let b = 0; b < 4; b++) {
                         ctx.beginPath();
@@ -2306,11 +2714,9 @@
                         ctx.fill();
                     }
 
-                    // Move boat with keys
                     if (gameEngine.keys['ArrowLeft'] || gameEngine.keys['KeyA']) gameEngine.hook.x = Math.max(55, gameEngine.hook.x - 4);
                     if (gameEngine.keys['ArrowRight'] || gameEngine.keys['KeyD']) gameEngine.hook.x = Math.min(W - 55, gameEngine.hook.x + 4);
 
-                    // Wooden boat + angler character
                     const bx = gameEngine.hook.x;
                     drawPlayerCharacter(ctx, bx, 82, state.profile.outfitColor, state.profile.name, state.profile.bling, 0, true);
                     ctx.fillStyle = '#92400e';
@@ -2325,7 +2731,6 @@
                     ctx.fill();
                     ctx.stroke();
 
-                    // Hook physics
                     if (gameEngine.hook.state === 'dropping') {
                         gameEngine.hook.y += 5.5;
                         if (gameEngine.hook.y >= H - 22) gameEngine.hook.state = 'reeling';
@@ -2345,7 +2750,6 @@
                         }
                     }
 
-                    // Fishing line & hook
                     ctx.strokeStyle = '#f8fafc';
                     ctx.lineWidth = 2;
                     ctx.beginPath();
@@ -2358,7 +2762,6 @@
                     ctx.arc(bx + 18, gameEngine.hook.y, 5, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // Fish swimming + live $ value labels
                     gameEngine.fishList.forEach(fish => {
                         fish.x += fish.vx;
                         if (fish.x < 30 || fish.x > W - 30) fish.vx *= -1;
@@ -2392,7 +2795,6 @@
                         ctx.restore();
                     });
 
-                    // Live in-canvas Fishing Earnings HUD
                     const bagWorth = state.arcade.fishtopia.bag.reduce((s, f) => s + f.value, 0);
                     ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
                     ctx.beginPath();
@@ -2405,7 +2807,6 @@
                     ctx.fillStyle = '#4ade80';
                     ctx.fillText(`💵 Total Fishing Cash: $${state.arcade.fishtopia.totalEarned.toLocaleString()}`, 22, 50);
 
-                    // Free-For-All Multi-Player Boats on screen (all connected players)
                     const ffaPeersFish = getActiveRoomPeersList();
                     ffaPeersFish.forEach((peer, pIdx) => {
                         const peerName = (peer.fromName && peer.fromName !== 'Student') ? peer.fromName : `Player ${pIdx + 2}`;
@@ -2470,7 +2871,6 @@
                         }
                     });
 
-                    // Recycle platforms upward as player climbs
                     const targetCam = Math.min(0, p.y - 190);
                     gameEngine.cameraY += (targetCam - gameEngine.cameraY) * 0.12;
 
@@ -2494,12 +2894,10 @@
                     ctx.save();
                     ctx.translate(0, -gameEngine.cameraY);
                     gameEngine.platforms.forEach(plat => {
-                        // 3D extruded side
                         ctx.fillStyle = plat.platSide || cfg.platSide;
                         ctx.beginPath();
                         ctx.roundRect(plat.x, plat.y + 5, plat.w, plat.h, 8);
                         ctx.fill();
-                        // Top face
                         ctx.fillStyle = cfg.platColor;
                         ctx.strokeStyle = '#0f172a';
                         ctx.lineWidth = 2.5;
@@ -2511,7 +2909,6 @@
 
                     drawPlayerCharacter(ctx, p.x, p.y, state.profile.outfitColor, `${state.arcade.dontlookdown.bestAltitude}m`, state.profile.bling, Math.abs(p.vx) > 0.3 ? t * 3 : 0, true);
 
-                    // Free-For-All Multi-Player Climbers on screen
                     const ffaPeersJump = getActiveRoomPeersList();
                     ffaPeersJump.forEach((peer, pIdx) => {
                         const peerName = (peer.fromName && peer.fromName !== 'Student') ? peer.fromName : `Player ${pIdx + 2}`;
@@ -2532,14 +2929,12 @@
                     ctx.restore();
 
                 } else if (mode === 'snowbrawl') {
-                    // Snowball Fight: Clean 2.5D snowfield, NO half mark, NO invisible barriers, cover obstacles & bots that shoot back
                     const gGrad = ctx.createLinearGradient(0, 0, 0, H);
                     gGrad.addColorStop(0, cfg.groundTop);
                     gGrad.addColorStop(1, cfg.groundBot);
                     ctx.fillStyle = gGrad;
                     ctx.fillRect(0, 0, W, H);
 
-                    // Subtle snow tile grid
                     ctx.strokeStyle = 'rgba(255,255,255,0.45)';
                     ctx.lineWidth = 1;
                     for (let gx = 0; gx < W; gx += 48) {
@@ -2549,7 +2944,6 @@
                         ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
                     }
 
-                    // Player 4-directional movement with exact visible obstacle collision (no invisible barriers)
                     const p = gameEngine.player;
                     let mvX = 0;
                     let mvY = 0;
@@ -2570,7 +2964,6 @@
                     if (!hitsCover(nextX, p.y)) p.x = nextX;
                     if (!hitsCover(p.x, nextY)) p.y = nextY;
 
-                    // Draw 2.5D snow-fort & ice-boulder cover obstacles
                     gameEngine.coverObstacles.forEach(ob => {
                         ctx.fillStyle = '#64748b';
                         ctx.beginPath();
@@ -2591,7 +2984,6 @@
                         ctx.fillText('COVER', ob.x + ob.w / 2, ob.y + ob.h / 2 + 3);
                     });
 
-                    // Snowman bots roam freely and throw snowballs at player
                     gameEngine.snowmen.forEach(bot => {
                         bot.x += bot.vx;
                         bot.y += bot.vy;
@@ -2614,7 +3006,6 @@
                         drawPlayerCharacter(ctx, bot.x, bot.y, '#f8fafc', `⛄ HP:${bot.hp}`, 'none', t * 2);
                     });
 
-                    // Update & render snowballs
                     for (let i = gameEngine.snowballs.length - 1; i >= 0; i--) {
                         const sb = gameEngine.snowballs[i];
                         sb.x += sb.vx;
@@ -2682,10 +3073,8 @@
                         ctx.stroke();
                     }
 
-                    // Draw Player in Snowball Fight
                     drawPlayerCharacter(ctx, p.x, p.y, state.profile.outfitColor, state.profile.name, state.profile.bling, (Math.abs(mvX) + Math.abs(mvY)) > 0 ? t * 3 : 0, true);
 
-                    // Free-For-All or Team Multi-Player Fighters on screen + PvP Snowball hits against opposing rivals
                     const ffaPeersSnow = getActiveRoomPeersList();
                     const rivalPositions = [];
                     const isTeamMode = state.multiplayer.matchMode === 'teams';
@@ -2719,7 +3108,6 @@
                         ctx.fillText(`${teamTag}${peerName} (${peerKos} KOs)`, px2, py2 - 24);
                     });
 
-                    // PvP Snowball hit detection against ANY Rival Player (skips teammates in Team Mode)
                     if (rivalPositions.length) {
                         for (let i = gameEngine.snowballs.length - 1; i >= 0; i--) {
                             const sb = gameEngine.snowballs[i];
@@ -2741,7 +3129,6 @@
                     ctx.fillStyle = cfg.grass;
                     ctx.fillRect(0, 0, W, H);
 
-                    // Subtle farm pasture grid
                     ctx.strokeStyle = 'rgba(255,255,255,0.08)';
                     ctx.lineWidth = 1;
                     for (let gx = 0; gx < W; gx += 44) {
@@ -2751,7 +3138,6 @@
                         ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
                     }
 
-                    // 4-directional player movement in Farmchain (WASD / Arrow keys or Click-to-Walk)
                     const p = gameEngine.player;
                     let mvX = 0;
                     let mvY = 0;
@@ -2803,7 +3189,6 @@
 
                     drawPlayerCharacter(ctx, p.x, p.y, state.profile.outfitColor, state.profile.name, state.profile.bling, (Math.abs(mvX) + Math.abs(mvY)) > 0 ? t * 3 : 0, true);
 
-                    // Free-For-All Multi-Player Farmers tending crops on screen
                     const ffaPeersFarm = getActiveRoomPeersList();
                     ffaPeersFarm.forEach((peer, pIdx) => {
                         const peerName = (peer.fromName && peer.fromName !== 'Student') ? peer.fromName : `Player ${pIdx + 2}`;
@@ -2839,7 +3224,6 @@
                         drawPlayerCharacter(ctx, cx, cy, c.color, c.name, c.inspected ? 'visor' : 'none', t + idx);
                     });
 
-                    // Free-For-All Multi-Player Detectives on deck
                     const ffaPeersTrust = getActiveRoomPeersList();
                     ffaPeersTrust.forEach((peer, pIdx) => {
                         const peerName = (peer.fromName && peer.fromName !== 'Student') ? peer.fromName : `Player ${pIdx + 2}`;
@@ -2855,7 +3239,6 @@
                     });
 
                 } else {
-                    // Classic Shop Vault Arena
                     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
                     bgGrad.addColorStop(0, '#1e1b4b');
                     bgGrad.addColorStop(1, '#090d16');
@@ -2886,7 +3269,6 @@
                     });
                 }
 
-                // Live Free-For-All or Team Mode Scoreboard HUD
                 const ffaRoster = getFfaLeaderboardRoster(mode);
                 if (state.multiplayer.matchMode === 'teams') {
                     const teamSummary = getTeamScoresSummary(mode);
@@ -2954,7 +3336,6 @@
                     });
                 }
 
-                // Render particles & floating popups
                 for (let i = gameEngine.particles.length - 1; i >= 0; i--) {
                     const pt = gameEngine.particles[i];
                     pt.x += pt.vx;
@@ -3213,7 +3594,7 @@
         }
 
         // =========================================================================
-        // 6. MULTIPLAYER, FRIENDS (0 STARTING FRIENDS) & FRESH DOWNLOAD EXPORT
+        // 6. MULTIPLAYER, FRIENDS & FRESH DOWNLOAD EXPORT
         // =========================================================================
         function downloadAppFile() {
             const clonedRoot = document.documentElement.cloneNode(true);
@@ -3560,7 +3941,7 @@
         }
 
         // =========================================================================
-        // 6B. CROSS-DEVICE PEERJS + CLOUD + LOCAL MULTI-TAB ROOM SYNC
+        // 6B. CROSS-DEVICE PEERJS + LOCAL MULTI-TAB ROOM SYNC
         // =========================================================================
         let peerNode = null;
         let peerConnections = {};
@@ -3604,7 +3985,6 @@
             conn.on('data', (packet) => {
                 if (packet && packet.payload) {
                     applyRemoteRoomPlayerUpdate(packet.payload);
-                    // Relay packets to all other connected peers in this FFA room (Star-Mesh)
                     Object.entries(peerConnections).forEach(([otherPeerId, otherConn]) => {
                         if (otherPeerId !== conn.peer && otherConn && otherConn.open) {
                             try {
@@ -3802,7 +4182,6 @@
                         </button>
                     </div>
 
-                    <!-- Host Lobby & Join Game Code Cards -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
                         <div class="p-5 rounded-3xl bg-gradient-to-br from-emerald-950/80 to-slate-900 border border-emerald-500/40 space-y-3 shadow-xl">
                             <div class="flex items-center justify-between">
@@ -3829,7 +4208,6 @@
                                     🎮 Enter Live Game Screen →
                                 </button>
                             </div>
-                            <!-- Match Mode & Team Selector -->
                             <div class="pt-2 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <div class="flex items-center gap-1.5">
                                     <button onclick="setMultiplayerMatchMode('ffa', false)" class="px-3 py-1.5 rounded-xl font-extrabold transition ${state.multiplayer.matchMode === 'ffa' ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}">
@@ -3864,7 +4242,6 @@
                         </div>
                     </div>
 
-                    <!-- Pick a Game to Host -->
                     <div class="p-5 rounded-3xl bg-slate-900/90 border border-slate-800 space-y-3">
                         <div class="flex items-center justify-between">
                             <h3 class="text-sm font-black text-white">🕹️ Host a Multiplayer Game</h3>
@@ -4111,6 +4488,9 @@
                     clearInterval(lofiLoopInterval);
                     lofiLoopInterval = null;
                 }
+                if (lofiSynth) {
+                    try { lofiSynth.releaseAll(); } catch (e) {}
+                }
                 if (btn) btn.textContent = '🔇 Off';
                 showToast('🔇 Lo-Fi Synth paused.');
                 return;
@@ -4119,12 +4499,17 @@
             try {
                 if (typeof Tone !== 'undefined') {
                     await Tone.start();
+                    if (lofiLoopInterval) {
+                        clearInterval(lofiLoopInterval);
+                        lofiLoopInterval = null;
+                    }
                     if (!lofiSynth) {
                         lofiSynth = new Tone.PolySynth(Tone.Synth, {
+                            maxPolyphony: 6,
                             oscillator: { type: 'sine' },
-                            envelope: { attack: 0.4, decay: 0.6, sustain: 0.4, release: 1.5 }
+                            envelope: { attack: 0.35, decay: 0.5, sustain: 0.35, release: 0.9 }
                         }).toDestination();
-                        lofiSynth.volume.value = -16;
+                        lofiSynth.volume.value = -20;
                     }
                     const chords = [
                         ['C4', 'E4', 'G4', 'B4'],
@@ -4133,11 +4518,13 @@
                         ['G3', 'B3', 'D4', 'F4']
                     ];
                     let step = 0;
-                    lofiSynth.triggerAttackRelease(chords[0], '2n');
+                    lofiSynth.releaseAll();
+                    lofiSynth.triggerAttackRelease(chords[0], 1.4);
                     lofiLoopInterval = setInterval(() => {
                         if (!state.audioOn || !lofiSynth) return;
                         step = (step + 1) % chords.length;
-                        lofiSynth.triggerAttackRelease(chords[step], '2n');
+                        lofiSynth.releaseAll();
+                        lofiSynth.triggerAttackRelease(chords[step], 1.4);
                     }, 2400);
                 }
                 state.audioOn = true;
@@ -4166,7 +4553,19 @@
 
             const res = await callGeminiText(prompts[actionType] || prompts.summarize);
             state.focusReader.isGenerating = false;
-            state.focusReader.aiOutput = res || 'Key Takeaways:\n• Review the main definitions and cause-and-effect relationships in your text.\n• Test yourself without looking at the passage.';
+
+            if (res) {
+                state.focusReader.aiOutput = res;
+            } else if (actionType === 'quiz') {
+                const cards = generateLocalFlashcardsFromText(text, 3);
+                state.focusReader.aiOutput = '🧠 Practice Questions from Your Passage:\n\n' +
+                    cards.map((c, i) => `Q${i + 1}: Explain "${c.term}".\nAnswer: ${c.def}`).join('\n\n');
+            } else if (actionType === 'explain') {
+                state.focusReader.aiOutput = '💡 Simplified Breakdown:\n\n' + summarizeTextLocally(text, 5);
+            } else {
+                state.focusReader.aiOutput = '✨ Key Takeaways:\n\n' + summarizeTextLocally(text, 5);
+            }
+
             awardPlayerXp(15, 3);
             renderCurrentView();
         }
@@ -4765,23 +5164,24 @@
 - When relevant to the student's active study deck, connect your explanation to their cards.
 - Context: ${deckContext}`;
 
-            // Multi-turn conversation history so follow-up questions ("explain simpler", "give an example", "why?") remember context
             const priorTurns = state.aiMessages
-                .slice(0, -1) // exclude the "✨ Thinking..." placeholder
+                .slice(0, -1)
                 .slice(-10)
                 .map(m => ({
                     role: m.role === 'user' ? 'user' : 'model',
                     parts: [{ text: m.text }]
                 }));
 
-            const { text: reply, sources } = await callGeminiDetailed(priorTurns, {
+            const { text: cloudReply, sources } = await callGeminiDetailed(priorTurns, {
                 systemInstruction,
                 useSearch: true
             });
 
+            const finalReply = cloudReply || generateLocalTutorReply(userText, state.aiMessages.slice(0, -1));
+
             state.aiMessages[state.aiMessages.length - 1] = {
                 role: 'ai',
-                text: reply || 'I encountered a temporary network hiccup reaching Gemini AI. Please try sending your question again!',
+                text: finalReply,
                 sources: sources || []
             };
             if (btn) btn.disabled = false;
@@ -4872,7 +5272,7 @@
                 { systemInstruction: 'You are a crystal-clear math tutor. Show numbered steps and state the final answer clearly.' }
             );
             if (out) {
-                out.textContent = explanation || `${query} evaluates to ${state.calc.result} using order of operations (PEMDAS).`;
+                out.textContent = explanation || solveLinearOrMathLocal(query) || `${query} evaluates to ${state.calc.result} using order of operations (PEMDAS).`;
             }
             if (btn) btn.disabled = false;
             awardPlayerXp(10, 2);
@@ -4898,7 +5298,7 @@
                 { systemInstruction: 'You are an expert algebra, geometry, and calculus tutor. Show clear step-by-step work and state the final answer.' }
             );
             if (out) {
-                out.textContent = solution || `Step 1: Isolate the variable in "${problem}".\nStep 2: Simplify both sides to verify your final value.`;
+                out.textContent = solution || solveLinearOrMathLocal(problem) || `Step 1: Identify the unknown variable or operation in "${problem}".\nStep 2: Apply inverse operations or PEMDAS to isolate and simplify the final value.`;
             }
             if (btn) btn.disabled = false;
             awardPlayerXp(15, 3);
@@ -5020,7 +5420,7 @@
                 `Summarize these study notes into 3-4 concise bullet points:\n\n${active.content.slice(0, 4000)}`,
                 { systemInstruction: 'You are an expert study assistant. Return clear, concise bullet points.' }
             );
-            const block = summary || '• Key Concept: Review the core terms written above.\n• Action Step: Test yourself using flashcards.';
+            const block = summary || summarizeTextLocally(active.content, 4);
             active.content += `\n\n✨ AI Summary:\n${block}`;
             if (btn) { btn.disabled = false; btn.textContent = '✨ AI Summarize'; }
             awardPlayerXp(15, 3);
@@ -5064,11 +5464,7 @@
                 : [];
 
             if (!cards.length) {
-                const lines = active.content.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 5);
-                cards = lines.map((line, i) => ({
-                    term: `${active.title || 'Note'} — Point #${i + 1}`,
-                    def: line
-                }));
+                cards = generateLocalFlashcardsFromText(active.content, 6);
             }
 
             const deckId = 'deck-' + Date.now();
@@ -5138,7 +5534,6 @@
             }
         }
 
-        // Auto-save full progress before page reload/close & periodically
         window.addEventListener('beforeunload', saveFullAppState);
         setInterval(saveFullAppState, 10000);
 
