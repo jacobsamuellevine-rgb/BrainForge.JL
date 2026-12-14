@@ -3124,12 +3124,15 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-slate-950/90 border border-slate-800 text-xs">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="font-extrabold text-emerald-300">👥 Friends on Screen (${peers.length}):</span>
-                        ${peers.length ? peers.map(p => `
-                            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-100 font-bold">
-                                ${escapeHtml(p.emoji || '😎')} ${escapeHtml(p.fromName || 'Friend')}
-                            </span>
-                        `).join('') : `<span class="text-slate-400">Share Game Code <span class="font-mono text-white font-bold">${escapeHtml(getCurrentGameRoomCode())}</span> so friends appear live on your screen!</span>`}
-                    </div>
+                    <span id="mp-connection-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black ${peers.length ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'}">
+                        ${peers.length ? '🟢 Live Connected' : '📡 Room Ready'}
+                    </span>
+                    ${peers.length ? peers.map(p => `
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-100 font-bold">
+                            ${escapeHtml(p.emoji || '😎')} ${escapeHtml(p.fromName || 'Friend')}
+                        </span>
+                    `).join('') : `<span class="text-slate-400">Share Game Code <span class="font-mono text-white font-bold">${escapeHtml(getCurrentGameRoomCode())}</span> so friends appear live on your screen!</span>`}
+                </div>
                     <button onclick="copyMyGameCode()" class="px-2.5 py-1 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 font-extrabold transition">
                         📋 Copy Code (${escapeHtml(getCurrentGameRoomCode())})
                     </button>
@@ -3214,14 +3217,18 @@
             state.multiplayer.roomPlayers = {};
             inp.value = '';
             syncHeaderStats();
-            connectPeerToHostRoom(entered);
+            startClientReconnectLoop(entered);
             publishGameRoomPresence('ROOM_JOIN');
-            showToast(`🎮 Joined Game Room ${entered}!`);
+            showToast(`🎮 Connecting to Game Room ${entered}...`);
             closeModal();
             switchView('arcade');
         }
 
         function leaveGameRoom(isModal = false) {
+            if (clientReconnectTimer) {
+                clearInterval(clientReconnectTimer);
+                clientReconnectTimer = null;
+            }
             state.multiplayer.activeGameCode = state.multiplayer.myGameCode;
             state.multiplayer.roomPlayers = {};
             state.multiplayer.activeStudySession = null;
@@ -3300,7 +3307,17 @@
         let peerNode = null;
         let peerConnections = {};
         let peerHostIdActive = null;
+        let clientReconnectTimer = null;
         let mpBroadcastChannel = null;
+
+        const PEER_ICE_CONFIG = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun2.l.google.com:19302' },
+                { urls: 'stun:stun.cloudflare.com:3478' }
+            ]
+        };
 
         function buildCurrentPlayerTelemetry(eventType = 'LIVE_GAME_STATE') {
             const code = getCurrentGameRoomCode();
@@ -3346,7 +3363,9 @@
                 }
             });
             conn.on('open', () => {
-                try { conn.send({ type: 'ROOM_STATE', payload: buildCurrentPlayerTelemetry('PEER_OPEN') }); } catch (e) {}
+                try {
+                    conn.send({ type: 'ROOM_STATE', payload: buildCurrentPlayerTelemetry('ROOM_JOIN') });
+                } catch (e) {}
             });
             conn.on('close', () => { delete peerConnections[conn.peer]; });
             conn.on('error', () => { delete peerConnections[conn.peer]; });
@@ -3356,17 +3375,54 @@
             if (typeof Peer === 'undefined') return;
             const myCode = String(state.multiplayer.myGameCode || '').trim().toUpperCase();
             const desiredId = 'bfjl-room-' + myCode;
-            if (peerNode && !peerNode.destroyed && peerHostIdActive === desiredId) return;
+            if (peerNode && !peerNode.destroyed && peerHostIdActive === desiredId) {
+                if (peerNode.disconnected) {
+                    try { peerNode.reconnect(); } catch (e) {}
+                }
+                return;
+            }
 
             if (peerNode) {
                 try { peerNode.destroy(); } catch (e) {}
             }
             peerHostIdActive = desiredId;
             try {
-                peerNode = new Peer(desiredId, { debug: 0 });
+                peerNode = new Peer(desiredId, { debug: 0, config: PEER_ICE_CONFIG });
                 peerNode.on('connection', (conn) => registerPeerConnection(conn));
-                peerNode.on('error', () => {});
+                peerNode.on('disconnected', () => {
+                    if (peerNode && !peerNode.destroyed) {
+                        try { peerNode.reconnect(); } catch (e) {}
+                    }
+                });
+                peerNode.on('error', (err) => {
+                    if (err && err.type === 'unavailable-id') {
+                        peerHostIdActive = null;
+                        peerNode = new Peer(undefined, { debug: 0, config: PEER_ICE_CONFIG });
+                        peerNode.on('connection', (conn) => registerPeerConnection(conn));
+                    }
+                });
             } catch (e) {}
+        }
+
+        function startClientReconnectLoop(targetCode) {
+            if (clientReconnectTimer) {
+                clearInterval(clientReconnectTimer);
+                clientReconnectTimer = null;
+            }
+            connectPeerToHostRoom(targetCode);
+            clientReconnectTimer = setInterval(() => {
+                const curRoom = getCurrentGameRoomCode();
+                if (!curRoom || curRoom === String(state.multiplayer.myGameCode).toUpperCase()) {
+                    clearInterval(clientReconnectTimer);
+                    clientReconnectTimer = null;
+                    return;
+                }
+                const hostPeerId = 'bfjl-room-' + curRoom;
+                const existing = peerConnections[hostPeerId];
+                if (!existing || !existing.open) {
+                    connectPeerToHostRoom(curRoom);
+                }
+            }, 2500);
         }
 
         function connectPeerToHostRoom(targetCode) {
@@ -3375,16 +3431,20 @@
             if (!cleanCode || cleanCode === String(state.multiplayer.myGameCode).toUpperCase()) return;
 
             const hostPeerId = 'bfjl-room-' + cleanCode;
+            const existing = peerConnections[hostPeerId];
+            if (existing && existing.open) return;
+
             const dialHost = () => {
                 try {
-                    const conn = peerNode.connect(hostPeerId, { reliable: false });
+                    const conn = peerNode.connect(hostPeerId, { reliable: true });
                     registerPeerConnection(conn);
                 } catch (e) {}
             };
 
             if (!peerNode || peerNode.destroyed) {
                 try {
-                    peerNode = new Peer(undefined, { debug: 0 });
+                    peerHostIdActive = null;
+                    peerNode = new Peer(undefined, { debug: 0, config: PEER_ICE_CONFIG });
                     peerNode.on('open', dialHost);
                     peerNode.on('connection', (conn) => registerPeerConnection(conn));
                     peerNode.on('error', () => {});
@@ -3429,7 +3489,7 @@
 
             if (isNewPeer || data.eventType === 'ROOM_JOIN') {
                 const peerName = (data.fromName && data.fromName !== 'Student') ? data.fromName : 'Friend';
-                showToast(`🎉 ${peerName} joined Game Room ${myRoom}!`);
+                showToast(`🎉 ${peerName} connected to Game Room ${myRoom}!`);
                 publishGameRoomPresence('ROOM_WELCOME');
                 if (state.currentView === 'multiplayer' || state.currentView === 'arcade') renderCurrentView();
             }
@@ -3453,10 +3513,8 @@
                 }
             });
             setInterval(() => {
-                if (state.multiplayer.inRoom || state.currentView === 'arcade' || state.currentView === 'multiplayer') {
-                    publishGameRoomPresence('HEARTBEAT');
-                }
-            }, 900);
+                publishGameRoomPresence('HEARTBEAT');
+            }, 650);
         }
 
         function renderMultiplayerView(container) {
