@@ -537,14 +537,6 @@
               </button>
             </div>
 
-      <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
-  <div class="flex items-center gap-2 pb-2 border-b border-slate-800">
-    <input type="password" id="bfApiKey" placeholder="Paste your API key here..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200" />
-    <button type="button" onclick="localStorage.setItem('bf_api_key', document.getElementById('bfApiKey').value.trim()); alert('API Key Saved!');" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
-      Save Key
-    </button>
-  </div>
-
   <div class="flex items-center justify-between gap-2">
     <span class="text-xs font-extrabold uppercase tracking-wider accent-text">Shortened AI Output</span>
     <button id="btnCopyShortenedReading" type="button" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
@@ -3418,12 +3410,6 @@ window.addEventListener("load", () => {
 });
 <script>
 window.addEventListener("load", () => {
-  // 1. Load saved key into the input box
-  const savedKey = localStorage.getItem("bf_api_key");
-  const keyBox = document.getElementById("bfApiKey");
-  if (savedKey && keyBox) keyBox.value = savedKey;
-
-  // 2. Take over the "Shorten with AI" button
   const buttons = Array.from(document.querySelectorAll("button"));
   const shortenBtn = buttons.find(b => b.textContent.includes("Shorten with AI"));
 
@@ -3431,18 +3417,11 @@ window.addEventListener("load", () => {
     const newBtn = shortenBtn.cloneNode(true);
     shortenBtn.parentNode.replaceChild(newBtn, shortenBtn);
 
-    newBtn.addEventListener("click", async () => {
-      const apiKey = (document.getElementById("bfApiKey")?.value || localStorage.getItem("bf_api_key") || "").trim();
-      if (!apiKey) {
-        alert("Please paste your API key into the box and click Save Key first!");
-        return;
-      }
-      localStorage.setItem("bf_api_key", apiKey);
-
+    newBtn.addEventListener("click", () => {
       const section = newBtn.closest("div").parentElement;
       const inputs = section.querySelectorAll("textarea, input[type='text']");
       const articleText = inputs[0]?.value.trim() || "";
-      const instructions = inputs[1]?.value.trim() || "Shorten this into clear bullet points.";
+      const instructions = (inputs[1]?.value.trim() || "").toLowerCase();
       const outputBox = document.getElementById("readingShortenedOutput");
 
       if (!articleText) {
@@ -3450,32 +3429,40 @@ window.addEventListener("load", () => {
         return;
       }
 
-      outputBox.textContent = "Thinking...";
+      // Split text into clean sentences
+      const sentences = articleText
+        .replace(/([.?!])\s*(?=[A-Z"'])/g, "$1|")
+        .split("|")
+        .map(s => s.trim())
+        .filter(s => s.length > 10);
 
-      try {
-        const fullUrl = "https://" + "https://googleapis.com" + apiKey;
-const response = await fetch(
-  fullUrl,
-          `https://googleapis.com{apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{
-                parts: [{ text: `Instructions: ${instructions}\n\nText:\n${articleText}` }]
-              }]
-            })
-          }
-        );
+      // Score sentences by common keywords in the article
+      const stopWords = new Set(["the","and","that","have","for","not","with","you","this","but","his","from","they","say","her","she","will","one","all","would","there","their","what","out","about","who","get","which","when","make","can","like","time","just","know","take","into","year","your","good","some","could","them","see","other","than","then","now","look","only","come","its","over","think","also","back","after","use","two","how","our","work","first","well","way","even","new","want","because","any","these","give","day","most","are","was","were","been"]);
+      const wordCounts = {};
+      articleText.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).forEach(w => {
+        if (w.length > 3 && !stopWords.has(w)) wordCounts[w] = (wordCounts[w] || 0) + 1;
+      });
 
-        const data = await response.json();
-        if (data.error) {
-          outputBox.textContent = "API Error: " + data.error.message;
-        } else {
-          outputBox.textContent = data.candidates[0].content.parts[0].text;
-        }
-      } catch (err) {
-        outputBox.textContent = "Connection Error: " + err.message;
+      const scored = sentences.map((sentence, index) => {
+        const words = sentence.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/);
+        const score = words.reduce((sum, w) => sum + (wordCounts[w] || 0), 0) / Math.max(words.length, 1);
+        return { sentence, score: index === 0 ? score + 2 : score, index };
+      });
+
+      // Pick top 3 most important sentences in original order
+      const countMatch = instructions.match(/\d+/);
+      const limit = countMatch ? Math.min(parseInt(countMatch[0], 10), 8) : 3;
+      const topSentences = scored
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit)
+        .sort((a, b) => a.index - b.index)
+        .map(item => item.sentence);
+
+      // Format as bullet points if requested
+      if (instructions.includes("bullet") || instructions.includes("point") || instructions.includes("list")) {
+        outputBox.textContent = topSentences.map(s => "• " + s).join("\n\n");
+      } else {
+        outputBox.textContent = topSentences.join(" ");
       }
     });
   }
