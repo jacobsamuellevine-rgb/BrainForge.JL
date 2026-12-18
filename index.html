@@ -537,23 +537,20 @@
               </button>
             </div>
 
-            div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
-            
+      <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
   <div class="flex items-center gap-2 pb-2 border-b border-slate-800">
-  <input type="password" id="bfApiKey" placeholder="Paste your API key here..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200" />
-  <button type="button" onclick="localStorage.setItem('bf_api_key', document.getElementById('bfApiKey').value.trim()); alert('API Key Saved!');" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
-    Save Key
-  </button>
-</div>
+    <input type="password" id="bfApiKey" placeholder="Paste your API key here..." class="flex-1 px-3 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-200" />
+    <button type="button" onclick="localStorage.setItem('bf_api_key', document.getElementById('bfApiKey').value.trim()); alert('API Key Saved!');" class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
+      Save Key
+    </button>
+  </div>
 
-  <!-- ⬇️ Leave your existing lines below it untouched -->
   <div class="flex items-center justify-between gap-2">
     <span class="text-xs font-extrabold uppercase tracking-wider accent-text">Shortened AI Output</span>
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-extrabold uppercase tracking-wider accent-text">Shortened AI Output</span>
-                <button id="btnCopyShortenedReading" type="button" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
-                  Copy
-                </button>
+    <button id="btnCopyShortenedReading" type="button" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
+      Copy
+    </button>
+  </div>
               </div>
               <div id="readingShortenedOutput" class="text-xs sm:text-sm text-slate-200 whitespace-pre-line min-h-[96px]">
                 Your shortened reading version will appear here after you paste text and click Shorten with AI.
@@ -3419,14 +3416,12 @@ window.addEventListener("load", () => {
     });
   }
 });
-  <script>
+<script>
 window.addEventListener("load", () => {
-  // 1. Load your saved API key when the page opens
   const savedKey = localStorage.getItem("bf_api_key");
   const keyBox = document.getElementById("bfApiKey");
   if (savedKey && keyBox) keyBox.value = savedKey;
 
-  // 2. Find the "Shorten with AI" button and connect it
   const buttons = Array.from(document.querySelectorAll("button"));
   const shortenBtn = buttons.find(b => b.textContent.includes("Shorten with AI"));
 
@@ -3455,7 +3450,6 @@ window.addEventListener("load", () => {
       outputBox.textContent = "Thinking...";
 
       try {
-        // Full Google Gemini API address built cleanly
         const baseUrl = "https://googleapis.com";
         const path = "/v1beta/models/gemini-2.5-flash:generateContent?key=";
         const response = await fetch(baseUrl + path + apiKey, {
