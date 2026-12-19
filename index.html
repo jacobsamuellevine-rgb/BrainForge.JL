@@ -3348,18 +3348,68 @@
     }
 <script>
 window.addEventListener("load", () => {
-  async function callBrainForgeGemini(promptText) {
-    const response = await fetch("/.netlify/functions/gemini", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: promptText }] }]
-      })
+  // Smart local summarizer engine (works 100% offline with zero API keys)
+  function localSmartSummarize(text, instructions) {
+    const cleanInst = (instructions || "").toLowerCase();
+    const sentences = text
+      .replace(/([.?!])\s*(?=[A-Z"'])/g, "$1|")
+      .split("|")
+      .map(s => s.trim())
+      .filter(s => s.length > 8);
+
+    if (sentences.length === 0) return text;
+
+    const stopWords = new Set(["the","and","that","have","for","not","with","you","this","but","his","from","they","say","her","she","will","one","all","would","there","their","what","out","about","who","get","which","when","make","can","like","time","just","know","take","into","year","your","good","some","could","them","see","other","than","then","now","look","only","come","its","over","think","also","back","after","use","two","how","our","work","first","well","way","even","new","want","because","any","these","give","day","most","are","was","were","been"]);
+    const wordCounts = {};
+    text.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).forEach(w => {
+      if (w.length > 3 && !stopWords.has(w)) wordCounts[w] = (wordCounts[w] || 0) + 1;
     });
 
-    const data = await response.json();
-    if (data.error) throw new Error(data.error.message);
-    return data.candidates[0].content.parts[0].text;
+    const scored = sentences.map((sentence, index) => {
+      const words = sentence.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/);
+      const score = words.reduce((sum, w) => sum + (wordCounts[w] || 0), 0) / Math.max(words.length, 1);
+      return { sentence, score: index === 0 ? score + 2 : score, index };
+    });
+
+    const countMatch = cleanInst.match(/\d+/);
+    const limit = countMatch ? Math.min(parseInt(countMatch[0], 10), 8) : 3;
+    const topSentences = scored
+      .sort((a, b) => b.score - a.score)
+      .slice(0, limit)
+      .sort((a, b) => a.index - b.index)
+      .map(item => item.sentence);
+
+    if (cleanInst.includes("bullet") || cleanInst.includes("point") || cleanInst.includes("list")) {
+      return topSentences.map(s => "• " + s).join("\n\n");
+    }
+    return topSentences.join(" ");
+  }
+
+  // Smart local study helper engine
+  function localStudyReply(question) {
+    const q = question.trim();
+    const lower = q.toLowerCase();
+
+    const mathMatch = lower.match(/([0-9.\s+\-*/()%^]+)$/);
+    if (mathMatch && /[+\-*/%]/.test(mathMatch[1])) {
+      try {
+        const expr = mathMatch[1].replace(/\^/g, "**").trim();
+        const ans = Function('"use strict";return (' + expr + ')')();
+        if (typeof ans === "number" && !isNaN(ans)) {
+          return `Answer: ${ans}\n\nTip: Double-check order of operations (PEMDAS) when solving multi-step problems!`;
+        }
+      } catch (e) {}
+    }
+
+    if (q.length > 140) {
+      return "Here are the key takeaways from your notes:\n\n" + localSmartSummarize(q, "3 bullet points");
+    }
+
+    if (lower.includes("quiz") || lower.includes("test me")) {
+      return "Quick Study Challenge:\n1. Explain the main idea in one sentence without looking at your notes.\n2. Name 3 key vocabulary terms from this topic.\n3. Give one real-world example.\n\nPaste your notes here if you want me to pull out the top 3 key facts!";
+    }
+
+    return `Study Breakdown for "${q}":\n• Core Concept: Identify the main definition or rule behind "${q.replace(/[?.,!]/g, "")}".\n• Cause & Effect: Ask yourself why this happens and what it leads to.\n• Memory Trick: Connect it to a simple real-world example or acronym.\n\n(Tip: Paste a paragraph from your textbook or notes right here and I'll extract the key bullet points for you!)`;
   }
 
   // 1. Connect "Shorten with AI" button
@@ -3370,7 +3420,7 @@ window.addEventListener("load", () => {
     const newBtn = shortenBtn.cloneNode(true);
     shortenBtn.parentNode.replaceChild(newBtn, shortenBtn);
 
-    newBtn.addEventListener("click", async () => {
+    newBtn.addEventListener("click", () => {
       const section = newBtn.closest("div").parentElement;
       const inputs = section.querySelectorAll("textarea, input[type='text']");
       const articleText = inputs[0]?.value.trim() || "";
@@ -3382,13 +3432,7 @@ window.addEventListener("load", () => {
         return;
       }
 
-      outputBox.textContent = "Thinking...";
-      try {
-        const reply = await callBrainForgeGemini(`Instructions: ${instructions}\n\nText:\n${articleText}`);
-        outputBox.textContent = reply;
-      } catch (err) {
-        outputBox.textContent = "Error: " + err.message;
-      }
+      outputBox.textContent = localSmartSummarize(articleText, instructions);
     });
   }
 
@@ -3399,7 +3443,7 @@ window.addEventListener("load", () => {
     const sendBtn = chatRow.querySelector("button");
     const chatHistory = chatRow.previousElementSibling;
 
-    const handleChatSend = async () => {
+    const handleChatSend = () => {
       const activeInput = document.querySelector('input[placeholder*="Ask a study question"]');
       const question = activeInput.value.trim();
       if (!question) return;
@@ -3412,16 +3456,8 @@ window.addEventListener("load", () => {
 
       const aiBubble = document.createElement("div");
       aiBubble.className = "p-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-slate-200 mr-8 whitespace-pre-line";
-      aiBubble.textContent = "Thinking...";
+      aiBubble.textContent = localStudyReply(question);
       chatHistory.appendChild(aiBubble);
-      chatHistory.scrollTop = chatHistory.scrollHeight;
-
-      try {
-        const reply = await callBrainForgeGemini(`You are a helpful study tutor. Answer clearly and concisely:\n\n${question}`);
-        aiBubble.textContent = reply;
-      } catch (err) {
-        aiBubble.textContent = "Error: " + err.message;
-      }
       chatHistory.scrollTop = chatHistory.scrollHeight;
     };
 
