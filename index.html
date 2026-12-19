@@ -537,12 +537,12 @@
               </button>
             </div>
 
-  <div class="flex items-center justify-between gap-2">
-    <span class="text-xs font-extrabold uppercase tracking-wider accent-text">Shortened AI Output</span>
-    <button id="btnCopyShortenedReading" type="button" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
-      Copy
-    </button>
-  </div>
+            <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider accent-text">Shortened AI Output</span>
+                <button id="btnCopyShortenedReading" type="button" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
+                  Copy
+                </button>
               </div>
               <div id="readingShortenedOutput" class="text-xs sm:text-sm text-slate-200 whitespace-pre-line min-h-[96px]">
                 Your shortened reading version will appear here after you paste text and click Shorten with AI.
@@ -3346,15 +3346,23 @@
     } else {
       bootApp();
     }
-  </script>
 <script>
 window.addEventListener("load", () => {
-  // 1. Load your saved API key when the page opens
-  const savedKey = localStorage.getItem("bf_api_key");
-  const keyBox = document.getElementById("bfApiKey");
-  if (savedKey && keyBox) keyBox.value = savedKey;
+  async function callBrainForgeGemini(promptText) {
+    const response = await fetch("/api/gemini", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }]
+      })
+    });
 
-  // 2. Find the "Shorten with AI" button and connect it
+    const data = await response.json();
+    if (data.error) throw new Error(data.error.message);
+    return data.candidates[0].content.parts[0].text;
+  }
+
+  // 1. Connect "Shorten with AI" button
   const buttons = Array.from(document.querySelectorAll("button"));
   const shortenBtn = buttons.find(b => b.textContent.includes("Shorten with AI"));
 
@@ -3363,12 +3371,6 @@ window.addEventListener("load", () => {
     shortenBtn.parentNode.replaceChild(newBtn, shortenBtn);
 
     newBtn.addEventListener("click", async () => {
-      const apiKey = localStorage.getItem("bf_api_key");
-      if (!apiKey) {
-        alert("Please paste and save your API key in the box first!");
-        return;
-      }
-
       const section = newBtn.closest("div").parentElement;
       const inputs = section.querySelectorAll("textarea, input[type='text']");
       const articleText = inputs[0]?.value.trim() || "";
@@ -3381,88 +3383,60 @@ window.addEventListener("load", () => {
       }
 
       outputBox.textContent = "Thinking...";
-
       try {
-        // Full Google Gemini API address built cleanly
-        const baseUrl = "https://googleapis.com";
-        const path = "/v1beta/models/gemini-2.5-flash:generateContent?key=";
-        const response = await fetch(baseUrl + path + apiKey, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [{ text: `Instructions: ${instructions}\n\nText:\n${articleText}` }]
-            }]
-          })
-        });
-
-        const data = await response.json();
-        if (data.error) {
-          outputBox.textContent = "Error: " + data.error.message;
-        } else {
-          outputBox.textContent = data.candidates[0].content.parts[0].text;
-        }
+        const reply = await callBrainForgeGemini(`Instructions: ${instructions}\n\nText:\n${articleText}`);
+        outputBox.textContent = reply;
       } catch (err) {
-        outputBox.textContent = "Could not connect: " + err.message;
+        outputBox.textContent = "Error: " + err.message;
       }
     });
   }
-});
-<script>
-window.addEventListener("load", () => {
-  const buttons = Array.from(document.querySelectorAll("button"));
-  const shortenBtn = buttons.find(b => b.textContent.includes("Shorten with AI"));
 
-  if (shortenBtn) {
-    const newBtn = shortenBtn.cloneNode(true);
-    shortenBtn.parentNode.replaceChild(newBtn, shortenBtn);
+  // 2. Connect "Study AI Assistant" chat box
+  const chatInput = document.querySelector('input[placeholder*="Ask a study question"]');
+  if (chatInput) {
+    const chatRow = chatInput.parentElement;
+    const sendBtn = chatRow.querySelector("button");
+    const chatHistory = chatRow.previousElementSibling;
 
-    newBtn.addEventListener("click", () => {
-      const section = newBtn.closest("div").parentElement;
-      const inputs = section.querySelectorAll("textarea, input[type='text']");
-      const articleText = inputs[0]?.value.trim() || "";
-      const instructions = (inputs[1]?.value.trim() || "").toLowerCase();
-      const outputBox = document.getElementById("readingShortenedOutput");
+    const handleChatSend = async () => {
+      const activeInput = document.querySelector('input[placeholder*="Ask a study question"]');
+      const question = activeInput.value.trim();
+      if (!question) return;
+      activeInput.value = "";
 
-      if (!articleText) {
-        alert("Paste an article first!");
-        return;
+      const userBubble = document.createElement("div");
+      userBubble.className = "p-3 rounded-2xl bg-slate-800/80 border border-slate-700 text-xs sm:text-sm text-slate-100 ml-8";
+      userBubble.textContent = question;
+      chatHistory.appendChild(userBubble);
+
+      const aiBubble = document.createElement("div");
+      aiBubble.className = "p-3 rounded-2xl bg-slate-900/90 border border-slate-800 text-xs sm:text-sm text-slate-200 mr-8 whitespace-pre-line";
+      aiBubble.textContent = "Thinking...";
+      chatHistory.appendChild(aiBubble);
+      chatHistory.scrollTop = chatHistory.scrollHeight;
+
+      try {
+        const reply = await callBrainForgeGemini(`You are a helpful study tutor. Answer clearly and concisely:\n\n${question}`);
+        aiBubble.textContent = reply;
+      } catch (err) {
+        aiBubble.textContent = "Error: " + err.message;
       }
+      chatHistory.scrollTop = chatHistory.scrollHeight;
+    };
 
-      // Split text into clean sentences
-      const sentences = articleText
-        .replace(/([.?!])\s*(?=[A-Z"'])/g, "$1|")
-        .split("|")
-        .map(s => s.trim())
-        .filter(s => s.length > 10);
+    if (sendBtn) {
+      const newSendBtn = sendBtn.cloneNode(true);
+      sendBtn.parentNode.replaceChild(newSendBtn, sendBtn);
+      newSendBtn.addEventListener("click", handleChatSend);
+    }
 
-      // Score sentences by common keywords in the article
-      const stopWords = new Set(["the","and","that","have","for","not","with","you","this","but","his","from","they","say","her","she","will","one","all","would","there","their","what","out","about","who","get","which","when","make","can","like","time","just","know","take","into","year","your","good","some","could","them","see","other","than","then","now","look","only","come","its","over","think","also","back","after","use","two","how","our","work","first","well","way","even","new","want","because","any","these","give","day","most","are","was","were","been"]);
-      const wordCounts = {};
-      articleText.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).forEach(w => {
-        if (w.length > 3 && !stopWords.has(w)) wordCounts[w] = (wordCounts[w] || 0) + 1;
-      });
-
-      const scored = sentences.map((sentence, index) => {
-        const words = sentence.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/);
-        const score = words.reduce((sum, w) => sum + (wordCounts[w] || 0), 0) / Math.max(words.length, 1);
-        return { sentence, score: index === 0 ? score + 2 : score, index };
-      });
-
-      // Pick top 3 most important sentences in original order
-      const countMatch = instructions.match(/\d+/);
-      const limit = countMatch ? Math.min(parseInt(countMatch[0], 10), 8) : 3;
-      const topSentences = scored
-        .sort((a, b) => b.score - a.score)
-        .slice(0, limit)
-        .sort((a, b) => a.index - b.index)
-        .map(item => item.sentence);
-
-      // Format as bullet points if requested
-      if (instructions.includes("bullet") || instructions.includes("point") || instructions.includes("list")) {
-        outputBox.textContent = topSentences.map(s => "• " + s).join("\n\n");
-      } else {
-        outputBox.textContent = topSentences.join(" ");
+    const newChatInput = chatInput.cloneNode(true);
+    chatInput.parentNode.replaceChild(newChatInput, chatInput);
+    newChatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleChatSend();
       }
     });
   }
